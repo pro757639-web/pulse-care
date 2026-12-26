@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseCare — Patient Management &amp; Emergency Alert System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="demo-banner">
+    Demo web app using fictional patient data only — not for real medical emergencies.
+  </div>
+
+  <!-- Setup Warning (shown only if firebase-config.js still has placeholder values) -->
+  <div id="setupBanner" class="setup-banner hidden">
+    <strong>Firebase not configured yet:</strong> Open <code>public/firebase-config.js</code>, paste your Firebase project config, and redeploy. See <code>README.md</code> for step-by-step instructions.
+  </div>
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <h1>PulseCare</h1>
+        <p class="brand-sub">Patient Data &amp; Emergency Response</p>
+      </div>
+    </div>
+    <div id="userControls" class="user-controls hidden">
+      <span id="userBadge" class="role-badge"></span>
+      <span id="userEmail" class="user-email"></span>
+      <button id="logoutBtn" class="btn btn-outline btn-sm">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Auth View -->
+    <section id="authSection" class="auth-wrapper">
+      <div class="card auth-card">
+        <div class="tabs">
+          <button id="loginTabBtn" class="tab-btn active" type="button">Sign In</button>
+          <button id="registerTabBtn" class="tab-btn" type="button">Register</button>
+        </div>
+
+        <div id="authMessage" class="alert-box hidden"></div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="form-stack">
+          <label>
+            Email
+            <input type="email" id="loginEmail" required placeholder="doctor@example.com" />
+          </label>
+          <label>
+            Password
+            <input type="password" id="loginPassword" required placeholder="Enter password" />
+          </label>
+          <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="form-stack hidden">
+          <div class="role-picker">
+            <label class="role-option">
+              <input type="radio" name="regRole" value="doctor" checked />
+              <span>Doctor</span>
+            </label>
+            <label class="role-option">
+              <input type="radio" name="regRole" value="patient" />
+              <span>Patient</span>
+            </label>
+          </div>
+
+          <label>
+            Full Name
+            <input type="text" id="regName" required placeholder="Dr. Asha Rao / Rahul Nair" />
+          </label>
+          <label>
+            Email
+            <input type="email" id="regEmail" required placeholder="name@example.com" />
+          </label>
+          <label>
+            Password (min 6 characters)
+            <input type="password" id="regPassword" required minlength="6" placeholder="Create password" />
+          </label>
+
+          <!-- Doctor-only fields -->
+          <div id="doctorFields" class="form-stack">
+            <label>
+              Specialty
+              <input type="text" id="regSpecialty" placeholder="Cardiology, General Medicine..." />
+            </label>
+            <label>
+              License / Registration ID
+              <input type="text" id="regLicense" placeholder="e.g. KMC-12345" />
+            </label>
+          </div>
+
+          <!-- Patient-only fields -->
+          <div id="patientFields" class="form-stack hidden">
+            <div class="grid-2">
+              <label>
+                Age
+                <input type="number" id="regAge" min="0" max="130" placeholder="32" />
+              </label>
+              <label>
+                Gender
+                <select id="regGender">
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              Condition / Diagnosis
+              <input type="text" id="regDisease" placeholder="e.g. Hypertension" />
+            </label>
+            <div class="grid-2">
+              <label>
+                Room / Bed
+                <input type="text" id="regRoom" placeholder="Ward B-204" />
+              </label>
+              <label>
+                Blood Group
+                <input type="text" id="regBloodGroup" placeholder="O+" />
+              </label>
+            </div>
+            <label>
+              Emergency Contact
+              <input type="text" id="regEmergencyContact" placeholder="Name &amp; phone number" />
+            </label>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Doctor Dashboard -->
+    <section id="doctorDashboard" class="hidden">
+      <div class="kpi-grid">
+        <div class="card kpi-card kpi-alert">
+          <span class="kpi-label">Active Alerts</span>
+          <strong id="kpiActiveAlerts">0</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Total Patients</span>
+          <strong id="kpiTotalPatients">0</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Critical</span>
+          <strong id="kpiCriticalPatients">0</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Resolved Alerts</span>
+          <strong id="kpiResolvedAlerts">0</strong>
+        </div>
+      </div>
+
+      <!-- Live Emergency Alerts -->
+      <div class="card section-card">
+        <div class="section-header">
+          <h2>Emergency Alerts (Live)</h2>
+          <label class="sound-toggle">
+            <input type="checkbox" id="soundToggle" checked />
+            Sound Chime
+          </label>
+        </div>
+        <div id="doctorAlertsList" class="alerts-list">
+          <p class="muted">No emergency alerts yet.</p>
+        </div>
+      </div>
+
+      <!-- Patient Records -->
+      <div class="card section-card">
+        <div class="section-header">
+          <h2>Patient Records</h2>
+          <div class="header-actions">
+            <input type="search" id="searchInput" class="search-input" placeholder="Search name, disease, room..." />
+            <button id="addPatientBtn" class="btn btn-primary">+ Add Patient</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Age / Gender</th>
+                <th>Disease / Diagnosis</th>
+                <th>Blood</th>
+                <th>Room</th>
+                <th>Status</th>
+                <th>Vitals</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="patientsTableBody">
+              <tr><td colspan="8" class="muted center">No patients added yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Patient Dashboard -->
+    <section id="patientDashboard" class="hidden">
+      <div class="patient-grid">
+        <div class="card emergency-card">
+          <h2>Emergency Assistance</h2>
+          <p class="muted">Press the button below to immediately alert the attending doctor on their dashboard.</p>
+
+          <label>
+            Primary Symptom / Reason
+            <select id="alertSymptom">
+              <option value="Severe chest pain">Severe chest pain</option>
+              <option value="Shortness of breath">Shortness of breath</option>
+              <option value="Sudden dizziness or fainting">Sudden dizziness or fainting</option>
+              <option value="Severe bleeding or injury">Severe bleeding or injury</option>
+              <option value="High fever or chills">High fever or chills</option>
+              <option value="Other urgent help needed">Other urgent help needed</option>
+            </select>
+          </label>
+
+          <label>
+            Optional Note
+            <input type="text" id="alertNote" placeholder="e.g. Need immediate bedside check" />
+          </label>
+
+          <button id="callDoctorBtn" type="button" class="btn-emergency">
+            CALL DOCTOR NOW
+          </button>
+          <p id="patientAlertFeedback" class="feedback-text"></p>
+        </div>
+
+        <div class="card">
+          <h2>My Medical Profile</h2>
+          <div id="patientProfileDetails" class="profile-grid">
+            <p class="muted">Loading your profile...</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card section-card">
+        <h2>My Emergency Alert History</h2>
+        <div id="patientAlertsList" class="alerts-list">
+          <p class="muted">You have not sent any emergency alerts.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add / Edit Patient Modal -->
+  <div id="patientModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="section-header">
+        <h2 id="modalTitle">Add Patient</h2>
+        <button id="closeModalBtn" class="btn btn-outline btn-sm" type="button">Close</button>
+      </div>
+      <form id="patientForm" class="form-stack">
+        <input type="hidden" id="editPatientId" />
+        <label>
+          Full Name
+          <input type="text" id="patName" required placeholder="Patient name" />
+        </label>
+        <div class="grid-2">
+          <label>
+            Age
+            <input type="number" id="patAge" required min="0" max="130" />
+          </label>
+          <label>
+            Gender
+            <select id="patGender">
+              <option value="Female">Female</option>
+              <option value="Male">Male</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Disease / Diagnosis
+          <input type="text" id="patDisease" required placeholder="e.g. Asthma, Viral Fever" />
+        </label>
+        <div class="grid-2">
+          <label>
+            Blood Group
+            <input type="text" id="patBloodGroup" placeholder="B+" />
+          </label>
+          <label>
+            Room / Bed
+            <input type="text" id="patRoom" placeholder="Ward A-102" />
+          </label>
+        </div>
+        <div class="grid-2">
+          <label>
+            Status
+            <select id="patStatus">
+              <option value="Stable">Stable</option>
+              <option value="Monitoring">Monitoring</option>
+              <option value="Critical">Critical</option>
+              <option value="Discharged">Discharged</option>
+            </select>
+          </label>
+          <label>
+            Vitals
+            <input type="text" id="patVitals" placeholder="BP 120/80, HR 76" />
+          </label>
+        </div>
+        <label>
+          Emergency Contact
+          <input type="text" id="patEmergencyContact" placeholder="Name &amp; phone number" />
+        </label>
+        <label>
+          Doctor Notes
+          <textarea id="patNotes" rows="3" placeholder="Treatment plan, medication, observations..."></textarea>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Save Patient</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

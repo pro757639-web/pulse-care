@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isDoctor() {
+      return isSignedIn() && userDoc().role == 'doctor';
+    }
+
+    // User profiles (doctors & patients)
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isDoctor());
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role in ['doctor', 'patient'];
+      // Note: For real-world production, verify doctor accounts via an admin
+      // Cloud Function / custom claim instead of allowing client self-selection.
+      allow update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role == resource.data.role;
+      allow delete: if false;
+    }
+
+    // Patient records
+    match /patients/{patientId} {
+      allow read: if isDoctor()
+        || (isSignedIn() && resource.data.authUid == request.auth.uid);
+      allow create: if isDoctor()
+        || (isSignedIn() && request.resource.data.authUid == request.auth.uid);
+      allow update: if isDoctor()
+        || (isSignedIn() && resource.data.authUid == request.auth.uid
+            && request.resource.data.authUid == resource.data.authUid);
+      allow delete: if isDoctor();
+    }
+
+    // Real-time emergency alerts
+    match /alerts/{alertId} {
+      allow read: if isDoctor()
+        || (isSignedIn() && resource.data.patientUid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.patientUid == request.auth.uid
+        && request.resource.data.status == 'active';
+      allow update: if isDoctor();
+      allow delete: if isDoctor();
+    }
+  }
+}
